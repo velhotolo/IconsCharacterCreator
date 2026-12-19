@@ -1,5 +1,10 @@
+-- Pure character rules module (no graphics or framework dependencies).
+-- Handles 2d6 table rolls for origins, abilities, and power counts, plus derived stat recalculation.
+
 local CoreRules = {}
 
+-- Rolls 2d6 and maps the total to a character origin category.
+-- Returns the selected origin string and the raw 2d6 total.
 function CoreRules.origins(rng)
     rng = rng or math.random
     local d1 = rng(1, 6)
@@ -24,6 +29,8 @@ function CoreRules.origins(rng)
     return origin, total
 end
 
+-- Rolls 2d6 and converts the sum into an ability rank on a 1-8 starting scale.
+-- Returns the resulting ability level and the raw 2d6 total.
 function CoreRules.abilities(rng)
     rng = rng or math.random
     local die1 = rng(1, 6)
@@ -52,6 +59,8 @@ function CoreRules.abilities(rng)
     return ability, total
 end
 
+-- Rolls 2d6 to determine the starting number of powers (2 to 5).
+-- Returns the power count and the raw 2d6 total.
 function CoreRules.powers(rng)
     rng = rng or math.random
     local d1 = rng(1, 6)
@@ -72,9 +81,12 @@ function CoreRules.powers(rng)
     return powers, total
 end
 
+-- Recalculates all derived statistics from base attributes and power count.
+-- Enforces a lower bound of 1 and clamps current pools so they never exceed their maxima.
 function CoreRules.recalc(char)
     char.maxEnergy = math.max(1, (char.strength or 1) + (char.willpower or 1))
     char.maxDetermination = math.max(1, 6 - (char.npowers or 0))
+
     if char.energy then
         char.energy = math.min(char.energy, char.maxEnergy)
     end
@@ -83,6 +95,8 @@ function CoreRules.recalc(char)
     end
 end
 
+-- Creates a new character table with optional overrides in `opts`.
+-- Any omitted ability, origin, or power count is generated using the 2d6 rules above.
 function CoreRules.newCharacter(opts)
     opts = opts or {}
     local rng = opts.rng or math.random
