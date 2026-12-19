@@ -1,4 +1,3 @@
-<img width="3836" height="2096" alt="Captura de tela de 2026-12-19 15-01-24" src="https://github.com/user-attachments/assets/3cd8fd38-a28e-4447-8bea-a30441e3afe8" />
 <p align="center">
   <img src="https://img.shields.io/badge/Lua-2C2D72?style=for-the-badge&logo=lua&logoColor=white" alt="Lua">
   <img src="https://img.shields.io/badge/PDF-luahpdf-6a6ec7?style=for-the-badge" alt="luahpdf">
