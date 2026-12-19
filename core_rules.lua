@@ -1,40 +1,5 @@
 local CoreRules = {}
 
-function CoreRules.newCharacter(opts)
-    opts = opts or {}
-    local prowess = opts.prowess or 1
-    local coordination = opts.coordination or 1
-    local strength = opts.strength or 1
-    local intellect = opts.intellect or 1
-    local awareness = opts.awareness or 1
-    local willpower = opts.willpower or 1
-
-    local char = {
-        name          = opts.name or "Hero",
-        prowess       = prowess,
-        coordination  = coordination,
-        strength      = strength,
-        intellect     = intellect,
-        awareness     = awareness,
-        willpower     = willpower,
-        energy        = opts.energy or 2,
-        determination = opts.determination or 2,
-        npowers       = opts.npowers or CoreRules.powers(rng),
-        origin        = opts.origin or CoreRules.origins(opts.rng),
-        abilitylvl    = opts.abilitylvl or CoreRules.abilities(opts.rng)
-    }
-
-    CoreRules.recalc(char)
-    char.energy = char.maxEnergy
-    char.determination = char.maxDetermination
-    return char
-end
-
-function CoreRules.recalc(char)
-    char.maxEnergy = math.max(1, (char.strength) + (char.willpower))
-    char.maxDetermination = math.max(1, (6 - char.npowers))
-end
-
 function CoreRules.origins(rng)
     rng = rng or math.random
     local d1 = rng(1, 6)
@@ -59,7 +24,7 @@ function CoreRules.origins(rng)
     return origin, total
 end
 
-function CoreRules.abilites(rng)
+function CoreRules.abilities(rng)
     rng = rng or math.random
     local die1 = rng(1, 6)
     local die2 = rng(1, 6)
@@ -84,7 +49,7 @@ function CoreRules.abilites(rng)
         ability = 8
     end
 
-    return ability
+    return ability, total
 end
 
 function CoreRules.powers(rng)
@@ -94,14 +59,50 @@ function CoreRules.powers(rng)
     local total = d1 + d2
     local powers
 
-    if total == 2 and total <= 4 then
+    if total <= 4 then
         powers = 2
-    elseif total == 5 and total <= 7 then
+    elseif total <= 7 then
         powers = 3
-    elseif total == 8 and total <= 10 then
+    elseif total <= 10 then
         powers = 4
-    elseif total == 11 or total == 12 then
+    else
         powers = 5
-        return powers, total
+    end
+
+    return powers, total
+end
+
+function CoreRules.recalc(char)
+    char.maxEnergy = math.max(1, (char.strength or 1) + (char.willpower or 1))
+    char.maxDetermination = math.max(1, 6 - (char.npowers or 0))
+    if char.energy then
+        char.energy = math.min(char.energy, char.maxEnergy)
+    end
+    if char.determination then
+        char.determination = math.min(char.determination, char.maxDetermination)
     end
 end
+
+function CoreRules.newCharacter(opts)
+    opts = opts or {}
+    local rng = opts.rng or math.random
+
+    local char = {
+        name         = opts.name or "Hero",
+        prowess      = opts.prowess or CoreRules.abilities(rng),
+        coordination = opts.coordination or CoreRules.abilities(rng),
+        strength     = opts.strength or CoreRules.abilities(rng),
+        intellect    = opts.intellect or CoreRules.abilities(rng),
+        awareness    = opts.awareness or CoreRules.abilities(rng),
+        willpower    = opts.willpower or CoreRules.abilities(rng),
+        npowers      = opts.npowers or CoreRules.powers(rng),
+        origin       = opts.origin or CoreRules.origins(rng),
+    }
+
+    CoreRules.recalc(char)
+    char.energy = char.maxEnergy
+    char.determination = char.maxDetermination
+    return char
+end
+
+return CoreRules
