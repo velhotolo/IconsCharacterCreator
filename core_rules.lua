@@ -1,7 +1,30 @@
 -- Pure character rules module (no graphics or framework dependencies).
--- Handles 2d6 table rolls for origins, abilities, and power counts, plus derived stat recalculation.
+-- Handles 2d6 table rolls, ICONS Assembled Point-Buy calculations, and derived stat recalculation.
 
 local CoreRules = {}
+
+CoreRules.ORIGINS = {
+    "Trained",
+    "Transformed",
+    "Birthright",
+    "Gimmick",
+    "Artificial",
+    "Unearthly",
+}
+
+CoreRules.ABILITY_KEYS = {
+    "prowess",
+    "coordination",
+    "strength",
+    "intellect",
+    "awareness",
+    "willpower",
+}
+
+-- Standard ICONS: The Assembled Edition point-buy total (p. 68: 45 points total).
+CoreRules.DEFAULT_POINT_BUDGET = 45
+CoreRules.MIN_ABILITY = 1
+CoreRules.MAX_ABILITY = 10
 
 -- Rolls 2d6 and maps the total to a character origin category.
 -- Returns the selected origin string and the raw 2d6 total.
@@ -27,6 +50,16 @@ function CoreRules.origins(rng)
     end
 
     return origin, total
+end
+
+-- Cycles to the next origin in the ICONS Assembled list (useful in Point-Buy mode).
+function CoreRules.nextOrigin(current)
+    for i, name in ipairs(CoreRules.ORIGINS) do
+        if name == current then
+            return CoreRules.ORIGINS[(i % #CoreRules.ORIGINS) + 1]
+        end
+    end
+    return CoreRules.ORIGINS[1]
 end
 
 -- Rolls 2d6 and converts the sum into an ability rank on a 1-8 starting scale.
@@ -81,11 +114,89 @@ function CoreRules.powers(rng)
     return powers, total
 end
 
+-- Total points spent across the 6 core abilities (1 point per rank).
+function CoreRules.spentAbilityPoints(char)
+    local spent = 0
+    for _, key in ipairs(CoreRules.ABILITY_KEYS) do
+        spent = spent + (char[key] or CoreRules.MIN_ABILITY)
+    end
+    return spent
+end
+
+-- Remaining points in the Point-Buy pool.
+function CoreRules.remainingPoints(char, budget)
+    budget = budget or CoreRules.DEFAULT_POINT_BUDGET
+    return budget - CoreRules.spentAbilityPoints(char)
+end
+
+-- Attempts to set a single ability in Point-Buy mode without exceeding `budget`.
+-- Returns: actualNewValue, changed, clamped
+function CoreRules.setAbilityPointBuy(char, key, desired, budget)
+    budget = budget or CoreRules.DEFAULT_POINT_BUDGET
+    local current = char[key] or CoreRules.MIN_ABILITY
+    local target = math.max(CoreRules.MIN_ABILITY, math.min(CoreRules.MAX_ABILITY, math.floor(desired)))
+    local remaining = CoreRules.remainingPoints(char, budget)
+    local maxAffordable = math.min(CoreRules.MAX_ABILITY, current + math.max(0, remaining))
+
+    local clamped = false
+    if target > maxAffordable then
+        target = maxAffordable
+        clamped = true
+    end
+
+    local changed = (target ~= current)
+    char[key] = target
+    CoreRules.recalc(char)
+    return target, changed, clamped
+end
+
+-- Trims abilities evenly if total spent exceeds `budget` when switching into Point-Buy mode.
+function CoreRules.fitToBudget(char, budget)
+    budget = math.max(#CoreRules.ABILITY_KEYS * CoreRules.MIN_ABILITY, budget or CoreRules.DEFAULT_POINT_BUDGET)
+    local trimmed = false
+    while CoreRules.spentAbilityPoints(char) > budget do
+        local hiKey, hiVal = nil, CoreRules.MIN_ABILITY
+        for _, key in ipairs(CoreRules.ABILITY_KEYS) do
+            local v = char[key] or CoreRules.MIN_ABILITY
+            if v > hiVal then
+                hiVal = v
+                hiKey = key
+            end
+        end
+        if not hiKey then break end
+        char[hiKey] = char[hiKey] - 1
+        trimmed = true
+    end
+    CoreRules.recalc(char)
+    return trimmed
+end
+
+-- Resets all 6 abilities to 1 (refunds all optional points back into the pool).
+function CoreRules.resetPointBuy(char)
+    for _, key in ipairs(CoreRules.ABILITY_KEYS) do
+        char[key] = CoreRules.MIN_ABILITY
+    end
+    CoreRules.recalc(char)
+end
+
+-- Counts attributes above rank 6 (in ICONS Assembled, each attribute 7+ counts as a power for Determination).
+function CoreRules.superAttributeCount(char)
+    local count = 0
+    for _, key in ipairs(CoreRules.ABILITY_KEYS) do
+        if (char[key] or CoreRules.MIN_ABILITY) > 6 then
+            count = count + 1
+        end
+    end
+    return count
+end
+
 -- Recalculates all derived statistics from base attributes and power count.
 -- Enforces a lower bound of 1 and clamps current pools so they never exceed their maxima.
 function CoreRules.recalc(char)
+    local superAttrs = CoreRules.superAttributeCount(char)
+    char.superAttrCount = superAttrs
     char.maxEnergy = math.max(1, (char.strength or 1) + (char.willpower or 1))
-    char.maxDetermination = math.max(1, 6 - (char.npowers or 0))
+    char.maxDetermination = math.max(1, 6 - (char.npowers or 0) - superAttrs)
 
     if char.energy then
         char.energy = math.min(char.energy, char.maxEnergy)
