@@ -8,8 +8,7 @@
 
 I have many RPGs (40+). It's a lot of CCs to implement. Before you ask how I did the layout part so fast, I created an application where you put the stuff together (much like Canvas or something), put an ID (good practice) and it exports the code:
 
-
-
+<img width="3836" height="2096" alt="Captura de tela de 2026-12-19 14-57-16" src="https://github.com/user-attachments/assets/c2f7e2ca-c6bc-41a2-bb82-237b3a1f7f13" />
 
 I did upload it here, but since it's LOVË only, I think it wasn't very appealing.
 
